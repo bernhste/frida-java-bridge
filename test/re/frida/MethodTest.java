@@ -1,6 +1,7 @@
 package re.frida;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import org.junit.After;
@@ -580,6 +581,34 @@ public class MethodTest {
         } catch (ClassCastException e) {
             fail(e.toString());
         }
+    }
+
+    @Test
+    public void nativeMethodsSharingTrampolineCanBeRevertedInFifoOrder() throws IOException {
+        loadScript("const Runtime = Java.use('java.lang.Runtime');" +
+                "const freeMemory = Runtime.freeMemory;" +
+                "const totalMemory = Runtime.totalMemory;" +
+                "freeMemory.implementation = function () {" +
+                    "send('free');" +
+                    "return freeMemory.call(this);" +
+                "};" +
+                "totalMemory.implementation = function () {" +
+                    "send('total');" +
+                    "return totalMemory.call(this);" +
+                "};");
+
+        Runtime rt = Runtime.getRuntime();
+        assertTrue(rt.freeMemory() > 0);
+        assertEquals("free", script.getNextMessage());
+        assertTrue(rt.totalMemory() > 0);
+        assertEquals("total", script.getNextMessage());
+        assertTrue(rt.maxMemory() > 0);
+
+        unloadScript();
+
+        assertTrue(rt.freeMemory() > 0);
+        assertTrue(rt.totalMemory() > 0);
+        assertTrue(rt.maxMemory() > 0);
     }
 
     private Script script = null;
